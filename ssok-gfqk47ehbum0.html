@@ -183,7 +183,62 @@ const KEY='dan-ssokssok-v1';
 function load(){try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&Array.isArray(s.groups))return s;}catch(e){}return {groups:[]};}
 let S=load();
 S.groups.forEach(g=>g.words.forEach(w=>{if(w.ipaSt==='err')delete w.ipaSt;if(w.audioSt==='err')delete w.audioSt;}));
-function save(silent){if(!silent)S.changedAt=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){toast('저장 공간이 부족해요. 설정에서 백업을 저장해 주세요.');}}
+function save(silent){if(!silent)S.changedAt=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){toast('저장 공간이 부족해요. 설정에서 백업을 저장해 주세요.');}queueWidget();}
+
+/* ========== 위젯 연결 (GitHub 무료 저장소에 위젯용 단어 파일을 자동으로 올려요) ========== */
+// 열쇠(토큰)는 이 기기 브라우저에만 저장되고, 백업 파일에도 들어가지 않아요.
+const WKEY='dan-ssokssok-widget',W_REPO='lessismore-0/yunseowoo',W_BRANCH='widget-data',W_PATH='ssok-widget.json';
+function wGet(){try{return JSON.parse(localStorage.getItem(WKEY))||{};}catch(e){return {};}}
+function wSet(o){try{localStorage.setItem(WKEY,JSON.stringify(o));}catch(e){}}
+function widgetGroups(){
+  return [...S.groups].filter(g=>g.words&&g.words.length).sort((a,b)=>(b.created||0)-(a.created||0)).slice(0,4).map(g=>({
+    name:g.name,made:new Date(g.created||Date.now()).toISOString().slice(0,10),
+    words:g.words.slice(0,60).map(w=>[w.en,w.ipa||'',w.ko,w.lastWrong?new Date(w.lastWrong).toISOString():''])}));
+}
+let wTimer=null,wBusy=false;
+function queueWidget(){if(!wGet().token)return;clearTimeout(wTimer);wTimer=setTimeout(()=>syncWidget(false),4000);}
+function b64utf8(str){const u=new TextEncoder().encode(str);let b='';for(let i=0;i<u.length;i+=4096)b+=String.fromCharCode.apply(null,u.subarray(i,i+4096));return btoa(b);}
+async function syncWidget(force){
+  const c=wGet();if(!c.token||wBusy)return false;
+  const groups=widgetGroups(),hash=JSON.stringify(groups);
+  if(!force&&hash===c.hash)return true;
+  wBusy=true;
+  const api=`https://api.github.com/repos/${W_REPO}/contents/${W_PATH}`,h={Authorization:'Bearer '+c.token,Accept:'application/vnd.github+json'};
+  try{
+    for(let tryN=0;tryN<2;tryN++){
+      const g=await fetch(api+'?ref='+W_BRANCH+'&t='+Date.now(),{headers:h,cache:'no-store'});
+      if(g.status===401||g.status===403)throw new Error('열쇠가 맞지 않거나 권한이 없어요');
+      const sha=g.ok?(await g.json()).sha:undefined;
+      const body={message:'위젯 단어 업데이트',branch:W_BRANCH,content:b64utf8(JSON.stringify({at:new Date().toISOString().replace(/\.\d+Z$/,'Z'),groups})),...(sha?{sha}:{})};
+      const r=await fetch(api,{method:'PUT',headers:{...h,'Content-Type':'application/json'},body:JSON.stringify(body)});
+      if(r.ok){wSet({...wGet(),hash,at:Date.now(),err:''});return true;}
+      if(r.status===401||r.status===403)throw new Error('열쇠가 맞지 않거나 권한이 없어요');
+      if(r.status!==409&&r.status!==422)throw new Error('GitHub 오류 '+r.status);
+    }
+    throw new Error('다시 시도해 주세요');
+  }catch(e){wSet({...wGet(),err:e.message==='Failed to fetch'?'인터넷 연결을 확인해 주세요':e.message});return false;}
+  finally{wBusy=false;if(document.getElementById('wStatus'))document.getElementById('wStatus').innerHTML=wStatusText();}
+}
+function wStatusText(){
+  const c=wGet();
+  if(!c.token)return '아직 연결하지 않았어요.';
+  if(c.err)return `<span style="color:#d04848">⚠️ ${esc(c.err)}</span>`;
+  return c.at?`✅ 연결됨 · 마지막으로 보낸 때: ${agoText(c.at)}`:'연결됨 · 보내는 중…';
+}
+function widgetModal(){
+  const c=wGet();
+  modal(`<h2>📱 위젯 연결</h2>
+    <p class="small muted" style="margin:0 0 10px">연결해 두면 단어장을 만들거나 시험을 볼 때마다 아이폰 위젯이 알아서 가장 최근 단어장으로 바뀌어요.</p>
+    <p class="small" id="wStatus" style="margin:0 0 12px">${wStatusText()}</p>
+    <div class="stack">
+    ${c.token?`<button class="btn blue full" data-a="wSend">📤 지금 위젯으로 보내기</button>
+      <button class="btn softred full sm" data-a="wOff">연결 끊기</button>`
+    :`<label class="field"><span>연결 열쇠 (GitHub 토큰)</span><input id="wTok" class="inp" type="password" autocomplete="off" placeholder="github_pat_…"></label>
+      <button class="btn blue full" data-a="wOn">🔗 연결하기</button>`}
+    <button class="btn ghost full" data-a="close">닫기</button></div>`);
+}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')queueWidget();});
+setTimeout(()=>syncWidget(false),1500);
 
 /* ========== 도우미 ========== */
 const $=s=>document.querySelector(s);
@@ -1215,6 +1270,7 @@ function menuModal(){
     <button class="btn soft full" data-a="help">❓ 사용 방법</button>
     <button class="btn soft full" data-a="exportData">💾 백업 파일 저장</button>
     <button class="btn soft full" data-a="importData">📂 백업 파일 불러오기</button>
+    <button class="btn soft full" data-a="widget">📱 위젯 연결</button>
     <p class="small muted" style="margin:0">단어와 기록은 이 기기의 브라우저에 저장돼요. 다른 기기로 옮기거나 지워질 때를 대비해 가끔 백업해 두세요.</p>
     <button class="btn ghost full" data-a="close">닫기</button></div>`);
 }
@@ -1325,6 +1381,11 @@ const ACT={
   },
   snoozeBackup:()=>{S.snoozeUntil=Date.now()+DAY;save(true);render();toast('내일 다시 알려 줄게요');},
   importData:()=>{const f=$('#importFile');f.value='';f.click();},
+  /* 위젯 */
+  widget:()=>widgetModal(),
+  wOn:async()=>{const t=($('#wTok')?.value||'').trim();if(!t){toast('열쇠를 붙여 넣어 주세요');return;}wSet({token:t});$('#wStatus').textContent='연결하는 중…';const ok=await syncWidget(true);if(ok){toast('📱 위젯과 연결했어요!');widgetModal();}else{const e=wGet().err;wSet({});widgetModal();toast('연결하지 못했어요: '+e);}},
+  wSend:async()=>{$('#wStatus').textContent='보내는 중…';const ok=await syncWidget(true);toast(ok?'📤 위젯으로 보냈어요':'보내지 못했어요');},
+  wOff:async()=>{if(await ask('위젯 연결을 끊을까요?<br><span class="small muted">위젯은 마지막으로 보낸 단어장을 계속 보여줘요.</span>','끊기')){wSet({});toast('연결을 끊었어요');}},
 };
 
 document.addEventListener('click',e=>{
