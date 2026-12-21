@@ -169,6 +169,25 @@ textarea.inp{min-height:180px;resize:vertical;line-height:1.6}
 .legend i{display:inline-block;width:14px;height:4px;border-radius:2px;vertical-align:middle;margin-right:4px}
 @media(min-width:600px){#modal{align-items:center}.big{min-height:150px}}
 @media(max-width:360px){.big span{font-size:19px}.q-word{font-size:34px}}
+
+/* ===== 유리 효과 (CSS만 사용, 외부 스크립트 없음) ===== */
+:root{--glass:rgba(255,255,255,.58);--glass-strong:rgba(255,255,255,.78);--glass-edge:rgba(255,255,255,.85);--glass-blur:blur(18px) saturate(170%);--glass-shadow:inset 0 1px 0 rgba(255,255,255,.95),inset 0 -1px 0 rgba(255,255,255,.25),0 8px 24px rgba(47,127,216,.14)}
+body::before{content:'';position:fixed;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(42vmax 42vmax at 8% 18%,rgba(124,192,255,.55),transparent 70%),radial-gradient(38vmax 38vmax at 95% 35%,rgba(186,166,255,.42),transparent 70%),radial-gradient(40vmax 40vmax at 20% 88%,rgba(122,226,190,.38),transparent 70%),radial-gradient(34vmax 34vmax at 88% 92%,rgba(255,214,120,.35),transparent 70%)}
+.bubble,.icon-btn,.gcard,.card,.qcard,.bk-card,.mode,.chip,.btn.ghost,.empty,.sheet,.pbar{background:var(--glass);-webkit-backdrop-filter:var(--glass-blur);backdrop-filter:var(--glass-blur);border:1px solid var(--glass-edge);box-shadow:var(--glass-shadow)}
+.bubble:before{border-right-color:var(--glass-edge)}
+.empty{border:2px dashed rgba(255,255,255,.9)}
+.mode{border-width:3px}.mode.on{background:rgba(228,241,255,.78);border-color:var(--blue)}
+.chip.on{background:var(--blue);border-color:var(--blue)}
+.wrow,.inp,select.inp,.ans,.rv input{background:var(--glass-strong);border-color:rgba(255,255,255,.9)}
+.wrow{border:1px solid var(--glass-edge);box-shadow:var(--glass-shadow)}
+.inp:focus,.ans:focus,.rv input:focus{border-color:var(--blue)}
+.sheet{background:var(--glass-strong)}
+#modal{background:rgba(30,40,70,.35);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
+.big,.btn.blue,.btn.green,.btn.yellow,.btn.red{background-image:linear-gradient(180deg,rgba(255,255,255,.38),rgba(255,255,255,.06) 55%,rgba(0,0,0,.04));box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 5px 0 rgba(0,0,0,.12),0 10px 22px rgba(47,127,216,.18)}
+.big:active,.btn.blue:active,.btn.green:active,.btn.yellow:active,.btn.red:active{box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 2px 0 rgba(0,0,0,.12)}
+.toast{background:rgba(43,45,66,.82);-webkit-backdrop-filter:var(--glass-blur);backdrop-filter:var(--glass-blur)}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){:root{--glass:rgba(255,255,255,.9);--glass-strong:#fff}}
+@media (prefers-reduced-transparency:reduce){:root{--glass:#fff;--glass-strong:#fff}body::before{display:none}.bubble,.icon-btn,.gcard,.card,.qcard,.bk-card,.mode,.chip,.btn.ghost,.empty,.sheet,.pbar,.toast,#modal{-webkit-backdrop-filter:none;backdrop-filter:none}}
 </style>
 </head>
 <body>
