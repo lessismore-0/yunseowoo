@@ -213,10 +213,10 @@ async function syncWidget(force){
       const r=await fetch(api,{method:'PUT',headers:{...h,'Content-Type':'application/json'},body:JSON.stringify(body)});
       if(r.ok){wSet({...wGet(),hash,at:Date.now(),err:''});return true;}
       if(r.status===401||r.status===403)throw new Error('열쇠가 맞지 않거나 권한이 없어요');
-      if(r.status!==409&&r.status!==422)throw new Error('GitHub 오류 '+r.status);
+      if(r.status!==409&&r.status!==422)throw new Error('GitHub 오류 '+r.status+(r.status===404?' (저장소를 찾지 못했어요. 열쇠의 저장소가 yunseowoo인지 확인해 주세요)':''));
     }
     throw new Error('다시 시도해 주세요');
-  }catch(e){wSet({...wGet(),err:e.message==='Failed to fetch'?'인터넷 연결을 확인해 주세요':e.message});return false;}
+  }catch(e){wSet({...wGet(),err:/Failed to fetch|Load failed|NetworkError/.test(e.message)?'인터넷 연결을 확인해 주세요 ('+e.message+')':e.message});return false;}
   finally{wBusy=false;if(document.getElementById('wStatus'))document.getElementById('wStatus').innerHTML=wStatusText();}
 }
 function wStatusText(){
@@ -1383,7 +1383,7 @@ const ACT={
   importData:()=>{const f=$('#importFile');f.value='';f.click();},
   /* 위젯 */
   widget:()=>widgetModal(),
-  wOn:async()=>{const t=($('#wTok')?.value||'').trim();if(!t){toast('열쇠를 붙여 넣어 주세요');return;}wSet({token:t});$('#wStatus').textContent='연결하는 중…';const ok=await syncWidget(true);if(ok){toast('📱 위젯과 연결했어요!');widgetModal();}else{const e=wGet().err;wSet({});widgetModal();toast('연결하지 못했어요: '+e);}},
+  wOn:async()=>{const t=($('#wTok')?.value||'').trim();if(!t){toast('열쇠를 붙여 넣어 주세요');return;}wSet({token:t});$('#wStatus').textContent='연결하는 중…';const ok=await syncWidget(true);if(ok){toast('📱 위젯과 연결했어요!');widgetModal();}else{const e=wGet().err||'알 수 없는 문제';wSet({});widgetModal();$('#wStatus').innerHTML=`<span style="color:#d04848">⚠️ 연결하지 못했어요: ${esc(e)}</span>`;}},
   wSend:async()=>{$('#wStatus').textContent='보내는 중…';const ok=await syncWidget(true);toast(ok?'📤 위젯으로 보냈어요':'보내지 못했어요');},
   wOff:async()=>{if(await ask('위젯 연결을 끊을까요?<br><span class="small muted">위젯은 마지막으로 보낸 단어장을 계속 보여줘요.</span>','끊기')){wSet({});toast('연결을 끊었어요');}},
 };
